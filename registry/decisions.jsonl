@@ -1,0 +1,9 @@
+{"schema":"state/registry-settled/1","binary":"bg3_dx11.exe","rva":"0x11888B0","keep":"unplaced::RollSkillCheckOfExpression"}
+{"schema":"state/registry-settled/1","binary":"bg3_dx11.exe","rva":"0x3297ED0","keep":"esv::RollSystem::ProcessCreateEvents"}
+{"schema":"state/registry-settled/1","binary":"bg3_dx11.exe","rva":"0x3ABCE00","keep":"BaseApp::BaseApp"}
+{"schema":"state/registry-settled/1","binary":"bg3_dx11.exe","rva":"0x588850","keep":"App::LoadAndResaveGraphicsSettings"}
+{"schema":"state/registry-settled/1","binary":"bg3_dx11.exe","rva":"0xEEDFF0","keep":"unplaced::GetAbilityCheckString"}
+{"schema":"state/registry-settled/1","binary":"bg3_dx11.exe","rva":"0xEEE400","keep":"unplaced::GetSuccessAbilityCheckString"}
+{"schema":"state/registry-settled/1","binary":"bg3_dx11.exe","rva":"0xEEE810","keep":"unplaced::GetFailedAbilityCheckString"}
+{"schema":"state/registry-settled/1","binary":"bg3_dx11.exe","rva":"0xEEEC20","keep":"unplaced::GetSuccessSkillCheckString"}
+{"schema":"state/registry-settled/1","binary":"bg3_dx11.exe","rva":"0xEEF700","keep":"unplaced::GetFailedSkillCheckString"}

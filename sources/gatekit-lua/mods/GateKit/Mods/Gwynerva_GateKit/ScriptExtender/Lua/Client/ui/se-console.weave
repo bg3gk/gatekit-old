@@ -1,0 +1,30 @@
+<template>
+  <window id="se-console" title="Script Extender" width="860" height="590" center>
+    <row>
+      <combo id="se-side" :options="sides" #model="side" @change="refresh()" width="130" label="Side"/>
+      <combo id="se-level" :options="levels" #model="level" @change="refresh()" width="135" label="Minimum level"/>
+      <checkbox id="se-pause" #model="paused" @change="pause(value)" label="Pause"/>
+      <button @click="copy()">Copy displayed</button>
+    </row>
+    <input id="se-filter" #model="query" @change="refresh()" width="-1" hint="Filter log: words to include, -word to exclude"/>
+    <text class="muted">Newest first. Pause to select text while the game writes to the log.</text>
+    <input id="se-output" :value="output" multiline readonly width="-1" height="355"/>
+    <row>
+      <combo id="se-target" :options="targets" #model="target" width="145" label="Run on"/>
+      <button @click="recall(-1)">Previous</button>
+      <button @click="recall(1)">Next</button>
+      <button class="primary" @click="runCurrent()">Run</button>
+    </row>
+    <input id="se-command" #model="command" @change="run(value)" enter width="-1" hint="Enter Lua and press Enter"/>
+    <text #if="status != ''" class="muted">{{ status }}</text>
+  </window>
+</template>
+
+<script>
+side, level, target = "", "", "client"
+query, command, output, status = "", "", "", ""
+paused = false
+sides = { { value = "", label = "All sides" }, { value = "client", label = "Client" }, { value = "server", label = "Server" } }
+levels = { { value = "", label = "All levels" }, "Debug", "Info", "Warning", "Error" }
+targets = { { value = "client", label = "Client" }, { value = "server", label = "Server" }, { value = "ui", label = "UI" } }
+</script>

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<BinaryMappings>
+  <!-- Windows retail revision 25605617. Optional names for both renderers. -->
+  <Mappings Default="true">
+    <Mapping Name="AttachmentClip.RenderObjectSet" AllowFail="true">
+      @start 41 54 41 57 48 83 ec 58 4c 8b 94 24 90 00 00 00
+      <Target Type="Absolute" Offset="@start" Name="AttachmentClip.RenderObjectSet" />
+    </Mapping>
+    <Mapping Name="DX11ConvexClip.Render" AllowFail="true">
+      @start 40 55 56 57 41 54 41 55 41 56 41 57 48 8d 6c 24 e0
+      <Target Type="Absolute" Offset="@start" Name="DX11ConvexClip.Render" />
+    </Mapping>
+    <Mapping Name="DX11ConvexClip.Draw" AllowFail="true">
+      @start 48 89 5c 24 08 57 48 83 ec 20 48 83 79 58 00 48 8b fa
+      <Target Type="Absolute" Offset="@start" Name="DX11ConvexClip.Draw" />
+    </Mapping>
+    <Mapping Name="DX11ConvexClip.DrawInstanced" AllowFail="true">
+      @start 48 89 5c 24 08 48 89 74 24 10 57 48 83 ec 20 48 83 79 58 00
+      <Target Type="Absolute" Offset="@start" Name="DX11ConvexClip.DrawInstanced" />
+    </Mapping>
+    <Mapping Name="DX11ConvexClip.AddCommand" AllowFail="true">
+      @start 40 55 56 57 41 55 41 56 41 57 48 83 ec 28
+      <Target Type="Absolute" Offset="@start" Name="DX11ConvexClip.AddCommand" />
+    </Mapping>
+    <Mapping Name="DX11ConvexClip.ProcessCommand" AllowFail="true">
+      @start 48 89 5c 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8d 6c 24 d9
+      48 81 ec 90 00 00 00 48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 45 17 4d 8b e8 4c 8b e1
+      <Target Type="Absolute" Offset="@start" Name="DX11ConvexClip.ProcessCommand" />
+    </Mapping>
+    <Mapping Name="VulkanConvexClip.Render" AllowFail="true">
+      @start 40 55 57 41 54 41 55 41 57 48 8d 6c 24 f0
+      <Target Type="Absolute" Offset="@start" Name="VulkanConvexClip.Render" />
+    </Mapping>
+    <Mapping Name="VulkanConvexClip.Draw" AllowFail="true">
+      @start 48 89 5c 24 08 57 48 83 ec 20 48 8b f9 48 8b da 48 8b ca e8 ?? ?? ?? ?? 48 83 7f 58 00
+      <Target Type="Absolute" Offset="@start" Name="VulkanConvexClip.Draw" />
+    </Mapping>
+    <Mapping Name="VulkanConvexClip.DrawInstanced" AllowFail="true">
+      @start 48 89 5c 24 08 48 89 74 24 10 57 48 83 ec 30 48 8b f9 41 8b f0
+      <Target Type="Absolute" Offset="@start" Name="VulkanConvexClip.DrawInstanced" />
+    </Mapping>
+    <Mapping Name="VulkanConvexClip.BindConstantBuffer" AllowFail="true">
+      @start 40 53 57 41 55 48 83 ec 70 4d 0f be 58 08
+      <Target Type="Absolute" Offset="@start" Name="VulkanConvexClip.BindConstantBuffer" />
+    </Mapping>
+    <Mapping Name="VulkanConvexClip.GraphicSettings" AllowFail="true">
+      48 83 ec 38 4c 8b d2 4c 8b d9 45 84 c0 74 ??
+      @settings 4c 8b 05 ?? ?? ?? ?? 41 0f b6 80 80 00 00 00
+      <Target Type="Indirect" Offset="@settings" Name="VulkanConvexClip.GraphicSettings" />
+    </Mapping>
+    <Mapping Name="VulkanClothProbe.StoreDummyCloths" AllowFail="true">
+      @start 4c 8b dc 55 56 49 8d ab 18 ff ff ff 48 81 ec d8 01 00 00
+      48 8b 05 ?? ?? ?? ?? 48 33 c4 48 89 85 b0 00 00 00
+      <Target Type="Absolute" Offset="@start" Name="VulkanClothProbe.StoreDummyCloths" />
+    </Mapping>
+    <Mapping Name="VulkanCloth.CreateVertexBuffer" AllowFail="true">
+      @start 48 89 5c 24 10 55 56 57 41 54 41 55 41 56 41 57
+      48 8d 6c 24 a0 48 81 ec 60 01 00 00 48 8b 05 ?? ?? ?? ??
+      48 33 c4 48 89 45 50 4d 8b e1
+      <Target Type="Absolute" Offset="@start" Name="VulkanCloth.CreateVertexBuffer" />
+    </Mapping>
+    <Mapping Name="VulkanCloth.CopyVertexBuffer" AllowFail="true">
+      @start 48 89 5c 24 18 48 89 74 24 20 55 57 41 54 41 56 41 57
+      48 8d ac 24 60 fe ff ff 48 81 ec a0 02 00 00 48 8b 05 ?? ?? ?? ??
+      48 33 c4 48 89 85 90 01 00 00 4c 8b f2
+      <Target Type="Absolute" Offset="@start" Name="VulkanCloth.CopyVertexBuffer" />
+    </Mapping>
+    <Mapping Name="VulkanCloth.RemoveVertexBuffer" AllowFail="true">
+      49 63 47 2c 49 8b 77 30 48 8d 3c 83 48 3b df 74 18 48 8b ce
+      @call e8 ?? ?? ?? ?? 4c 89 36 48 83 c3 04 48 83 c6 08
+      <Target Type="Indirect" Offset="@call" Name="VulkanCloth.RemoveVertexBuffer" />
+    </Mapping>
+  </Mappings>
+</BinaryMappings>

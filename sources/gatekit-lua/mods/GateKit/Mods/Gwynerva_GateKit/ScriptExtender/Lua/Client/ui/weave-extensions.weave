@@ -1,0 +1,18 @@
+<template>
+  <window title="Weave interface extensions" width="740" height="520" center>
+    <child height="-1" style="overflow-y:auto">
+      <group #for="extension in rows" :key="extension.id">
+        <heading>{{ extension.id }}</heading>
+        <text>{{ extension.providerName }}</text>
+        <text wrap="on">{{ extension.order }} · {{ extension.target }} · {{ extension.targets }}</text>
+        <text wrap="on">{{ extension.status }}</text>
+        <button @click="setExtension(extension.id, not extension.enabled)">{{ extension.enabled ? "Disable" : "Enable" }}</button>
+        <separator/>
+      </group>
+      <text #if="#rows == 0">No interface extensions registered.</text>
+    </child>
+  </window>
+</template>
+<script>
+rows = {}
+</script>

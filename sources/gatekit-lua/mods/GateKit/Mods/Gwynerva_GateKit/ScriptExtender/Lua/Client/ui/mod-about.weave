@@ -1,0 +1,37 @@
+<template>
+  <window id="mod-about" title="About · {{ title }}" width="650" height="460" center>
+    <child height="-1" style="overflow:hidden auto">
+      <canvas #if="banner != ''" width="560" height="120" :draw="art(banner, 560, 120)"/>
+      <canvas #if="logo != ''" width="66" height="66" :draw="art(logo, 66, 66)"/>
+      <text class="muted">{{ active }}</text>
+      <text #for="item in metadata" wrap="on">{{ item.label }} · {{ item.text }}</text>
+      <separator/>
+      <text #if="#blocks == 0" wrap="on">{{ description }}</text>
+      <group #for="block in blocks">
+        <heading #if="block.kind == 'heading'">{{ block.text }}</heading>
+        <text #if="block.kind == 'code'" class="code" wrap="on">{{ block.text }}</text>
+        <group #if="block.kind != 'heading' and block.kind != 'code'" class="markdown-line">
+          <template #for="part in block.parts">
+            <button #if="part.kind == 'link'" @click="follow(part.url)">{{ part.text }}</button>
+            <canvas #if="part.kind == 'image' and part.path != ''" width="320" height="180" :draw="art(part.path, 320, 180)"/>
+            <text #if="part.kind != 'link' and (part.kind != 'image' or part.path == '')"
+                  :class="part.kind" wrap="on">{{ part.text }}</text>
+          </template>
+        </group>
+      </group>
+      <text #if="status != ''" class="error">{{ status }}</text>
+    </child>
+  </window>
+</template>
+<script>
+title, logo, banner, description, active, status = "", "", "", "", "", ""
+metadata, blocks = {}, {}
+</script>
+<style>
+@font-face { font-family: ModStrong; src: url(Public/Game/GUI/Assets/Fonts/QuadraatOffcPro/QuadraatOffcPro-Bold.ttf); }
+@font-face { font-family: ModEmphasis; src: url(Public/Game/GUI/Assets/Fonts/QuadraatOffcPro/QuadraatOffcPro-BoldItalic.ttf); }
+.strong { font-family: ModStrong; }
+.emphasis { font-family: ModEmphasis; }
+.code { background: #14110e; color: #ddcba6; }
+.markdown-line { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 8px; }
+</style>

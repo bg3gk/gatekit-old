@@ -1,0 +1,844 @@
+#include <GameDefinitions/Stats/Prototype.h>
+#include <Lua/Shared/LuaStats.h>
+#include <Lua/Libs/StatFunctors.inl>
+
+/// <lua_module>Stats</lua_module>
+BEGIN_NS(lua::stats)
+
+using namespace bg3se::stats;
+
+stats::RPGStats* GetStatsManager()
+{
+    return GetStaticSymbols().GetStats();
+}
+
+Array<FixedString> FetchTreasureTableEntries(RPGStats* stats)
+{
+    Array<FixedString> names;
+    for (auto treasureTable : stats->TreasureTables.Values) {
+        names.push_back(treasureTable->Name);
+    }
+
+    return names;
+}
+
+Array<FixedString> FetchTreasureCategoryEntries(RPGStats* stats)
+{
+    Array<FixedString> names;
+    for (auto treasureCategory : stats->TreasureCategories.Values) {
+        names.push_back(treasureCategory->Category);
+    }
+
+    return names;
+}
+
+Array<FixedString> FetchStatEntries(RPGStats * stats, FixedString const& statType)
+{
+    ModifierList* modifierList{ nullptr };
+    if (statType) {
+        modifierList = stats->ModifierLists.GetByName(statType);
+        if (modifierList == nullptr) {
+            OsiError("Unknown stats entry type: " << statType);
+            return {};
+        }
+    }
+
+    Array<FixedString> names;
+    for (auto object : stats->Objects.Values) {
+        if (statType) {
+            auto type = stats->GetTypeInfo(object);
+            if (modifierList != nullptr && type != modifierList) {
+                continue;
+            }
+        }
+
+        names.push_back(object->Name);
+    }
+
+    return names;
+}
+
+Array<FixedString> FetchStatEntriesBefore(RPGStats* stats, FixedString const& modId, std::optional<FixedString> statType)
+{
+    ModifierList* modifierList{ nullptr };
+    if (statType) {
+        modifierList = stats->ModifierLists.GetByName(*statType);
+        if (modifierList == nullptr) {
+            OsiError("Unknown stats entry type: " << *statType);
+            return {};
+        }
+    }
+
+    auto entries = gExtender->GetStatLoadOrderHelper().GetStatsLoadedBefore(modId);
+
+    Array<FixedString> names;
+    for (auto object : entries) {
+        if (statType) {
+            auto type = stats->GetTypeInfo(object);
+            if (modifierList != nullptr && type != modifierList) {
+                continue;
+            }
+        }
+
+        names.push_back(object->Name);
+    }
+
+    return names;
+}
+
+/// <summary>
+/// Returns a table with the names of all stat entries. 
+/// When the optional parameter `statType` is specified, it'll only return stats with the specified type. (The type of a stat entry is specified in the stat .txt file itself (eg. `type "StatusData"`).
+/// The following types are supported:  `StatusData`, `SkillData`, `Armor`, `Shield`, `Weapon`, `Potion`, `Character`, `Object`, `SkillSet`, `EquipmentSet`, `TreasureTable`, `ItemCombination`, `ItemComboProperty`, `CraftingPreviewData`, `ItemGroup`, `NameGroup`, `DeltaMod`
+/// </summary>
+/// <lua_export>GetStats</lua_export>
+/// <param name="statType">Type of stat to fetch</param>
+/// <returns></returns>
+Array<FixedString> GetStats(std::optional<FixedString> statType)
+{
+    OPTICK_EVENT();
+    auto stats = GetStaticSymbols().GetStats();
+    if (stats == nullptr) {
+        OsiError("RPGStats not available");
+        return {};
+    }
+
+    Array<FixedString> names;
+    if (!statType) {
+        names = FetchStatEntries(stats, FixedString{});
+    /* } else if (*statType == GFS.strSkillSet) {
+        names = FetchSkillSetEntries(stats);
+    } else if (*statType == GFS.strEquipmentSet) {
+        names = FetchEquipmentSetEntries(stats);*/
+    } else if (*statType == GFS.strTreasureTable) {
+        names = FetchTreasureTableEntries(stats);
+    } else if (*statType == GFS.strTreasureCategory) {
+        names = FetchTreasureCategoryEntries(stats);
+    /* } else if (*statType == GFS.strItemCombination) {
+        names = FetchItemComboEntries(stats);
+    } else if (*statType == GFS.strItemComboProperty) {
+        names = FetchItemComboPropertyEntries(stats);
+    } else if (*statType == GFS.strCraftingPreviewData) {
+        names = FetchItemComboPreviewDataEntries(stats);
+    } else if (*statType == GFS.strItemGroup) {
+        names = FetchItemGroupEntries(stats);
+    } else if (*statType == GFS.strNameGroup) {
+        names = FetchItemNameGroupEntries(stats);*/
+    } else {
+        names = FetchStatEntries(stats, *statType);
+    }
+
+    return names;
+}
+
+/// <summary>
+/// Returns a table with the names of all stat entries that were loaded before the specified mod.
+/// This function is useful for retrieving stats that can be overridden by a mod according to the module load order.
+/// When the optional parameter `statType` is specified, it'll only return stats with the specified type. (The type of a stat entry is specified in the stat .txt file itself (eg. `type "StatusData"`).
+/// </summary>
+/// <lua_export>GetStatsLoadedBefore</lua_export>
+/// <lua_legacy>Ext.GetStatEntriesLoadedBefore</lua_legacy>
+/// <param name="modUuid">Return stats entries declared before this module was loaded</param>
+/// <param name="statType">Type of stat to fetch</param>
+/// <returns></returns>
+Array<FixedString> GetStatsLoadedBefore(FixedString const& modUuid, std::optional<FixedString> statType)
+{
+    OPTICK_EVENT();
+    auto stats = GetStaticSymbols().GetStats();
+    if (stats == nullptr) {
+        OsiError("RPGStats not available");
+        return {};
+    }
+
+    return FetchStatEntriesBefore(stats, modUuid, statType);
+}
+
+SpellSet* GetSpellSet(FixedString const& name)
+{
+    auto stats = GetStaticSymbols().GetStats();
+    return stats->SpellSetManager->GetByName(name);
+}
+
+Array<SpellSet*> GetAllSpellSets()
+{
+    auto stats = GetStaticSymbols().GetStats();
+    return stats->SpellSetManager->Values;
+}
+
+SpellSet* CreateSpellSet(lua_State* L, FixedString const& name)
+{
+    auto stats = GetStaticSymbols().GetStats();
+    auto spellSet = GameAlloc<SpellSet>();
+    spellSet->Name = name;
+    stats->SpellSetManager->Insert(spellSet);
+    return spellSet;
+}
+
+EquipmentSet* GetEquipmentSet(FixedString const& name)
+{
+    auto stats = GetStaticSymbols().GetStats();
+    return stats->EquipmentSetManager->GetByName(name);
+}
+
+Array<EquipmentSet*> GetAllEquipmentSets()
+{
+    auto stats = GetStaticSymbols().GetStats();
+    return stats->EquipmentSetManager->Values;
+}
+
+EquipmentSet* CreateEquipmentSet(lua_State* L, FixedString const& name)
+{
+    auto stats = GetStaticSymbols().GetStats();
+    auto equipmentSet = GameAlloc<EquipmentSet>();
+    equipmentSet->Name = name;
+    stats->EquipmentSetManager->Insert(equipmentSet);
+    return equipmentSet;
+}
+
+UserReturn GetTreasureTableLegacy(lua_State* L, FixedString const& tableName)
+{
+    auto stats = GetStaticSymbols().GetStats();
+    auto table = stats->TreasureTables.GetByName(tableName);
+    if (table) {
+        return LuaWrite(L, table);
+    } else {
+        push(L, nullptr);
+        return 1;
+    }
+}
+
+stats::TreasureTable* GetTreasureTable(FixedString const& tableName)
+{
+    auto stats = GetStaticSymbols().GetStats();
+    return stats->TreasureTables.GetByName(tableName);
+}
+
+void UpdateTreasureTable(lua_State* L)
+{
+    luaL_checktype(L, 1, LUA_TTABLE);
+    auto name = checked_getfield<FixedString>(L, "Name", 1);
+
+    auto stats = GetStaticSymbols().GetStats();
+    auto table = stats->TreasureTables.GetByName(name);
+    bool isNew = (table == nullptr);
+
+    lua_pushvalue(L, 1);
+    LuaRead(L, table);
+    lua_pop(L, 1);
+
+    if (isNew) {
+        stats->TreasureTables.Insert(table);
+    }
+}
+
+UserReturn GetTreasureCategory(lua_State* L, FixedString const& categoryName)
+{
+    auto const* stats = GetStaticSymbols().GetStats();
+    auto category = stats->TreasureCategories.GetByName(categoryName);
+    if (category) {
+        return LuaWrite(L, category);
+    } else {
+        push(L, nullptr);
+        return 1;
+    }
+}
+
+void UpdateTreasureCategory(lua_State* L, FixedString const& name)
+{
+    luaL_checktype(L, 2, LUA_TTABLE);
+
+    auto stats = GetStaticSymbols().GetStats();
+    auto category = stats->TreasureCategories.GetByName(name);
+    bool isNew = (category == nullptr);
+
+    lua_pushvalue(L, 2);
+    LuaRead(L, category);
+    lua_pop(L, 1);
+
+    if (isNew) {
+        stats->TreasureCategories.Insert(category);
+    }
+}
+
+ItemCombination* GetItemCombination(lua_State* L, FixedString const& name)
+{
+    return GetStaticSymbols().GetStats()->ItemCombinationManager->GetByName(name);
+}
+
+Array<ItemCombination*> GetAllItemCombinations()
+{
+    auto stats = GetStaticSymbols().GetStats();
+    return stats->ItemCombinationManager->Values;
+}
+
+ItemCombination* CreateItemCombination(lua_State* L, FixedString const& name)
+{
+    auto combo = GameAlloc<ItemCombination>();
+    combo->Name = name;
+
+    auto stats = GetStaticSymbols().GetStats();
+    stats->ItemCombinationManager->Insert(combo);
+    return combo;
+}
+
+ItemCombinationPreviewData* GetItemCombinationPreviewData(lua_State* L, FixedString const& name)
+{
+    auto preview = GetStaticSymbols().GetStats()->ItemCombinationManager->PreviewData.try_get(name);
+    return preview ? *preview : nullptr;
+}
+
+Array<ItemCombinationPreviewData*> GetAllItemCombinationPreviewDatas()
+{
+    Array<ItemCombinationPreviewData*> previews;
+    auto stats = GetStaticSymbols().GetStats();
+    for (auto const& kv : stats->ItemCombinationManager->PreviewData) {
+        previews.push_back(kv.Value);
+    }
+    return previews;
+}
+
+ItemCombinationPreviewData* CreateItemCombinationPreviewData(lua_State* L, FixedString const& name)
+{
+    auto preview = GameAlloc<ItemCombinationPreviewData>();
+    preview->Name = name;
+
+    auto stats = GetStaticSymbols().GetStats();
+    stats->ItemCombinationManager->PreviewData.insert(name, preview);
+    return preview;
+}
+
+ItemCombinationProperty* GetItemCombinationProperty(lua_State* L, FixedString const& name)
+{
+    auto property = GetStaticSymbols().GetStats()->ItemCombinationManager->Properties.try_get(name);
+    return property ? *property : nullptr;
+}
+
+Array<ItemCombinationProperty*> GetAllItemCombinationProperties()
+{
+    Array<ItemCombinationProperty*> properties;
+    auto stats = GetStaticSymbols().GetStats();
+    for (auto const& kv : stats->ItemCombinationManager->Properties) {
+        properties.push_back(kv.Value);
+    }
+    return properties;
+}
+
+ItemCombinationProperty* CreateItemCombinationProperty(lua_State* L, FixedString const& name)
+{
+    auto property = GameAlloc<ItemCombinationProperty>();
+    property->Name = name;
+
+    auto stats = GetStaticSymbols().GetStats();
+    stats->ItemCombinationManager->Properties.insert(name, property);
+    return property;
+}
+
+ItemGroup* GetItemGroup(lua_State* L, FixedString const& name)
+{
+    auto group = GetStaticSymbols().GetStats()->ItemProgressionManager->ItemGroups.try_get(name);
+    return group ? *group : nullptr;
+}
+
+Array<ItemGroup*> GetAllItemGroups()
+{
+    Array<ItemGroup*> val;
+    auto stats = GetStaticSymbols().GetStats();
+    for (auto const& kv : stats->ItemProgressionManager->ItemGroups) {
+        val.push_back(kv.Value);
+    }
+    return val;
+}
+
+NameGroup* GetNameGroup(lua_State* L, FixedString const& name)
+{
+    auto group = GetStaticSymbols().GetStats()->ItemProgressionManager->NameGroups.try_get(name);
+    return group ? *group : nullptr;
+}
+
+Array<NameGroup*> GetAllNameGroups()
+{
+    Array<NameGroup*> val;
+    auto stats = GetStaticSymbols().GetStats();
+    for (auto const& kv : stats->ItemProgressionManager->NameGroups) {
+        val.push_back(kv.Value);
+    }
+    return val;
+}
+
+/// <summary>
+/// Returns the specified stats entry as an object for easier manipulation.
+/// 
+/// The behavior of getting a table entry is identical to that of `StatGetAttribute` and setting a table entry is identical to `StatSetAttribute`.
+/// 
+/// The `StatSetAttribute` example rewritten using `GetStat`:
+/// ```lua
+/// -- Swap DamageType from Poison to Air on all skills
+/// for i, name in pairs(Ext.Stats.GetEntries("SkillData")) do
+///     local stat = Ext.Stats.Get(name)
+///     if stat.DamageType == "Poison" then
+///         stat.DamageType = "Air"
+///     end
+/// end
+/// ```
+/// </summary>
+/// <lua_export>Get</lua_export>
+/// <lua_legacy>Ext.GetGet</lua_legacy>
+/// <param name="statName">Stats name to fetch</param>
+/// <param name="level">Deprecated</param>
+/// <param name="warnOnError">Log a warning in the console if the stats object could not be found?</param>
+/// <returns></returns>
+Object* Get(lua_State * L, char const* statName, std::optional<int> /*level*/, std::optional<bool> warnOnError)
+{
+    return StatFindObject(statName, warnOnError.value_or(false));
+}
+
+BoostPrototype* GetCachedBoost(lua_State * L, Guid id)
+{
+    auto proto = (*GetStaticSymbols().eoc__BoostPrototypeManager)->Boosts.try_get(id);
+    return proto ? *proto : nullptr;
+}
+
+// The game's own working-out of a spell roll's chance, with everything it needs built as the
+// game's AI builds it before an attack exists: the spell's roll condition, a condition context
+// naming the caster and the target, a fresh hit description. Kept free of C++ objects so that a
+// fault inside the game's code is caught rather than taken down with the process.
+static bool CalculateSpellRollChance(StaticSymbols const& sym, SpellPrototype* proto, uint32_t spellIndex, uint64_t caster,
+    uint64_t target, glm::vec3* casterPosition, glm::vec3* targetPosition, void* modifications, void* rpgStats, void* machine, float* chance)
+{
+    struct Condition { uint32_t Id; uint32_t Pad; void* Meta; uint32_t Capacity; uint32_t Size; };
+    struct Attack { int32_t Damage; int32_t Heal; uint8_t HPPercentage; uint8_t Pad[7]; void* List; uint32_t Capacity; uint32_t Size; };
+    constexpr uint64_t NullHandle = 0xffc0000000000000ull;
+
+    __try {
+        alignas(16) uint8_t hit[0x800];
+        alignas(16) uint8_t context[0x400];
+        memset(hit, 0, sizeof(hit));
+        memset(context, 0, sizeof(context));
+        Condition condition{ 0xffffffffu, 0, nullptr, 0, 0 };
+        Attack attack{};
+        attack.HPPercentage = 100;
+        uint64_t noSource = NullHandle;
+        uint32_t noStatus = FixedString::NullIndex;
+
+        sym.eoc__HitDesc__Construct(hit);
+        // the hit says which spell it is of, as the client's own preview sets it
+        FixedString::StaticIncRef(spellIndex);
+        *reinterpret_cast<uint32_t*>(hit + 0x150) = spellIndex;
+
+        auto textKey = sym.eoc__SpellPrototype__GetDefaultTextKey(proto, nullptr);
+        sym.eoc__SpellPrototype__GetSpellConditions(proto, &condition, 1, textKey);
+        sym.thoth__shared__ContextData__Construct(context, caster, NullHandle, target, NullHandle, casterPosition, targetPosition,
+            hit, &attack, 0, &noSource, &noStatus, 3, 0, 0, 0x13);
+
+        *chance = sym.eoc__spell__CalculateModifiableSpellRollChance(&condition, context,
+            reinterpret_cast<FixedString*>(reinterpret_cast<uint8_t*>(proto) + 8), modifications, rpgStats, machine);
+
+        sym.thoth__shared__ContextData__Destroy(context);
+        if (condition.Capacity != 0 && condition.Meta != nullptr) GameFree(condition.Meta);
+        if (attack.Capacity != 0 && attack.List != nullptr) GameFree(attack.List);
+        sym.eoc__HitDesc__Destroy(hit);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+/// The chance, from 0 to 1, that the roll of a spell succeeds for a caster against a target, as
+/// the game itself works it out (the number its combat AI weighs and its cursor shows): an attack
+/// roll's chance to hit, advantage and disadvantage folded in. A weapon attack is worked out with the
+/// weapons of the caster's active weapon set (WeaponSet component), as the game itself does: a melee
+/// attack asked while the ranged set is active counts no melee weapon.
+/// Server only. Nothing is rolled.
+std::optional<float> GetSpellRollChance(lua_State* L, EntityHandle caster, FixedString spell, EntityHandle target)
+{
+    if (GetCurrentContextType() != ContextType::Server) {
+        ERR("GetSpellRollChance() is only available on the server");
+        return {};
+    }
+
+    auto const& sym = GetStaticSymbols();
+    if (sym.eoc__SpellPrototype__GetDefaultTextKey == nullptr || sym.eoc__SpellPrototype__GetSpellConditions == nullptr
+        || sym.eoc__HitDesc__Construct == nullptr || sym.eoc__HitDesc__Destroy == nullptr
+        || sym.thoth__shared__ContextData__Construct == nullptr || sym.thoth__shared__ContextData__Destroy == nullptr
+        || sym.eoc__spell__CalculateModifiableSpellRollChance == nullptr
+        || sym.eoc__SpellPrototypeManager == nullptr || *sym.eoc__SpellPrototypeManager == nullptr
+        || sym.esv__EoCServer == nullptr || *sym.esv__EoCServer == nullptr) {
+        ERR("GetSpellRollChance(): not available in this version of the game");
+        return {};
+    }
+
+    auto proto = (*sym.eoc__SpellPrototypeManager)->Spells.try_get(spell);
+    if (proto == nullptr || *proto == nullptr) {
+        ERR("GetSpellRollChance(): no spell '%s'", spell.GetString());
+        return {};
+    }
+
+    auto& helpers = State::FromLua(L)->GetEntitySystemHelpers();
+    auto casterTransform = helpers.GetComponent<TransformComponent>(caster);
+    auto targetTransform = helpers.GetComponent<TransformComponent>(target);
+    if (casterTransform == nullptr || targetTransform == nullptr) {
+        ERR("GetSpellRollChance(): the caster and the target must be entities in the world");
+        return {};
+    }
+
+    auto casterPosition = casterTransform->Transform.Translate;
+    auto targetPosition = targetTransform->Transform.Translate;
+    void* modifications = helpers.GetComponent<spell::SpellModificationContainerComponent>(caster);
+    // The server's condition machine
+    auto machine = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(*sym.esv__EoCServer) + 0x2C8);
+    if (machine == nullptr) return {};
+
+    float chance = 0.0f;
+    if (!CalculateSpellRollChance(sym, *proto, spell.Index, caster.Handle, target.Handle, &casterPosition, &targetPosition,
+            modifications, sym.GetStats(), machine, &chance)) {
+        ERR("GetSpellRollChance(): the game failed to work out the chance");
+        return {};
+    }
+
+    return chance;
+}
+
+SpellPrototype* GetCachedSpell(lua_State * L, FixedString name)
+{
+    auto proto = (*GetStaticSymbols().eoc__SpellPrototypeManager)->Spells.try_get(name);
+    return proto ? *proto : nullptr;
+}
+
+StatusPrototype* GetCachedStatus(lua_State * L, FixedString name)
+{
+    auto proto = (*GetStaticSymbols().eoc__StatusPrototypeManager)->Statuses.try_get(name);
+    return proto ? *proto : nullptr;
+}
+
+PassivePrototype* GetCachedPassive(lua_State * L, FixedString name)
+{
+    return (*GetStaticSymbols().eoc__PassivePrototypeManager)->Passives.try_get(name);
+}
+
+InterruptPrototype* GetCachedInterrupt(lua_State * L, FixedString name)
+{
+    return (*GetStaticSymbols().eoc__InterruptPrototypeManager)->Interrupts.try_get(name);
+}
+
+bool CopyStats(Object* obj, FixedString const& copyFrom)
+{
+    auto stats = GetStaticSymbols().GetStats();
+    auto copyFromObject = stats->Objects.GetByName(copyFrom);
+    if (copyFromObject == nullptr) {
+        OsiError("Cannot copy stats from nonexistent object: " << copyFrom);
+        return false;
+    }
+
+    return obj->CopyFrom(copyFromObject);
+}
+
+/// <summary>
+/// Creates a new stats entry. 
+/// If a stat object with the same name already exists, the specified modifier type is invalid or the specified template doesn't exist, the function returns `nil`.
+/// After all stat properties were initialized, the stats entry must be synchronized by calling `SyncStat()`.
+/// 
+/// - If the entry was created on the server, `SyncStat()` will replicate the stats entry to all clients.If the entry was created on the client, `SyncStat()` will only update it locally.
+/// Example:
+/// ```lua
+/// local stat = Ext.Stats.Create("NRD_Dynamic_Skill", "SkillData", "Rain_Water")
+/// stat.RainEffect = "RS3_FX_Environment_Rain_Fire_01"
+/// stat.SurfaceType = "Fire"
+/// Ext.Stats.Sync("NRD_Dynamic_Skill")
+/// ```
+/// </summary>
+/// <lua_export>Create</lua_export>
+/// <lua_legacy>Ext.CreateStat</lua_legacy>
+/// <param name="statName">Name of stats entry to create; it should be globally unique</param>
+/// <param name="modifierList">Stats entry type (eg. `SkillData`, `StatusData`, `Weapon`, etc.)</param>
+/// <param name="copyFromTemplate">If this parameter is not `nil`, stats properties are copied from the specified stats entry to the newly created entry</param>
+/// <param name="byRef">Specifies whether the created object should use by-value or by-ref properties (default: by-value)</param>
+/// <returns>stats::Object</returns>
+Object* Create(lua_State * L, FixedString const& statName, FixedString const& modifierList, std::optional<FixedString> copyFromTemplate, std::optional<bool> byRef)
+{
+    auto lua = State::FromLua(L);
+    if (lua->IsRestricted(RestrictionFlag::ScopeModulePreLoad)) {
+        luaL_error(L, "Stat functions unavailable during module preload");
+        return nullptr;
+    }
+
+    if (!lua->IsRestricted(RestrictionFlag::ScopeModuleLoad) && !State::FromLua(L)->IsClient()) {
+        WARN_ONCE("Stats entres created after ModuleLoad must be synced manually; make sure that you call SyncStat() on it when you're finished!");
+    }
+
+    auto stats = GetStaticSymbols().GetStats();
+    auto object = stats->CreateObject(statName, modifierList);
+    if (!object) {
+        return nullptr;
+    }
+
+    if (copyFromTemplate) {
+        if (!CopyStats(*object, *copyFromTemplate)) {
+            return nullptr;
+        }
+    }
+
+    return *object;
+}
+
+/// <summary>
+/// Synchronizes the changes made to the specified stats entry with the cached prototype manager.
+/// `Sync` must be called each time a stats entry is modified dynamically.
+/// </summary>
+/// <lua_export>Sync</lua_export>
+/// <param name="statName">Name of stats entry to sync</param>
+void Sync(FixedString const& statName, std::optional<bool> persist)
+{
+    auto stats = GetStaticSymbols().GetStats();
+    auto object = stats->Objects.GetByName(statName);
+    if (!object) {
+        OsiError("Cannot sync nonexistent stat: " << statName);
+        return;
+    }
+
+    stats->SyncWithPrototypeManager(object);
+
+    if (persist) {
+        WARN_ONCE("The 'persist' argument to Ext.Stats.Sync() is deprecated");
+    }
+}
+
+void SetPersistence(FixedString const& statName, bool persist)
+{
+    WARN_ONCE("Ext.Stats.SetPersistence() is deprecated");
+}
+
+std::optional<FixedString> EnumIndexToLabel(FixedString const& enumName, int index)
+{
+    auto enumInfo = EnumRegistry::Get().EnumsByName.find(enumName);
+    if (enumInfo != EnumRegistry::Get().EnumsByName.end()) {
+        auto value = enumInfo.Value()->Find((EnumUnderlyingType)index);
+        if (value) {
+            return value;
+        } else {
+            return {};
+        }
+    }
+    
+    auto bitfieldInfo = BitfieldRegistry::Get().BitfieldsByName.find(enumName);
+    if (bitfieldInfo != BitfieldRegistry::Get().BitfieldsByName.end()) {
+        auto value = bitfieldInfo.Value()->Find((EnumUnderlyingType)index);
+        if (value) {
+            return value;
+        } else {
+            return {};
+        }
+    }
+
+    auto valueList = GetStaticSymbols().GetStats()->ModifierValueLists.GetByName(enumName);
+    if (valueList) {
+        std::optional<FixedString> value;
+        for (auto const& val : valueList->Values) {
+            if (val.Value == index) {
+                value = val.Key;
+            }
+        }
+
+        if (value) {
+            return value;
+        } else {
+            OsiError("Enumeration '" << enumName << "' has no label with index " << index);
+            return {};
+        }
+    }
+
+    OsiError("No such enumeration: " << enumName);
+    return {};
+}
+
+std::optional<int64_t> EnumLabelToIndex(FixedString const& enumName, FixedString const& label)
+{
+    auto enumInfo = EnumRegistry::Get().EnumsByName.find(enumName);
+    if (enumInfo != EnumRegistry::Get().EnumsByName.end()) {
+        auto key = enumInfo.Value()->Find(label);
+        if (key) {
+            return (int64_t)* key;
+        } else {
+            return {};
+        }
+    }
+    
+    auto bitfieldInfo = BitfieldRegistry::Get().BitfieldsByName.find(enumName);
+    if (bitfieldInfo != BitfieldRegistry::Get().BitfieldsByName.end()) {
+        auto key = bitfieldInfo.Value()->Find(label);
+        if (key) {
+            return (int64_t)*key;
+        } else {
+            return {};
+        }
+    }
+
+    auto valueList = GetStaticSymbols().GetStats()->ModifierValueLists.GetByName(enumName);
+    if (valueList) {
+        auto value = valueList->Values.find(FixedString(label));
+
+        if (value) {
+            return value.Value();
+        } else {
+            OsiError("Enumeration '" << enumName << "' has no label named '" << label << "'");
+            return {};
+        }
+    }
+
+    OsiError("No such enumeration: " << enumName);
+    return {};
+}
+
+
+bool AddAttribute(FixedString const& modifierList, FixedString const& modifierName, FixedString const& typeName)
+{
+    auto stats = GetStaticSymbols().GetStats();
+    if (stats->Objects.Values.Size() > 0) {
+        OsiError("It is not safe to modify stats types after stats data files were loaded!");
+        OsiError("(Try using the StatsStructureLoaded event)");
+        return false;
+    } 
+    
+    auto modListIndex = stats->ModifierLists.GetHandleByName(modifierList);
+    if (modListIndex == -1) {
+        OsiError("No such modifier list: " << modifierList);
+        return false;
+    }
+
+    auto modList = stats->ModifierLists.GetByHandle(modListIndex);
+    if (modList->Attributes.GetByName(modifierName)) {
+        OsiError("Modifier list already has an attribute named '" << modifierName << "'");
+        return false;
+    }
+
+    auto valueListIdx = GetStaticSymbols().GetStats()->ModifierValueLists.GetHandleByName(typeName);
+    if (valueListIdx == -1) {
+        OsiError("No such stats value type: " << typeName);
+        return false;
+    }
+
+    auto modifier = GameAlloc<Modifier>();
+    modifier->EnumerationIndex = valueListIdx;
+    modifier->Name = modifierName;
+    modList->Attributes.Insert(modifier);
+    gStatStructureCache.Invalidate();
+    return true;
+}
+
+std::optional<int32_t> AddEnumerationValue(FixedString const& typeName, FixedString const& enumLabel)
+{
+    auto stats = GetStaticSymbols().GetStats();
+    auto valueListIndex = stats->ModifierValueLists.GetHandleByName(typeName);
+    if (valueListIndex == -1) {
+        OsiError("No such stats value type: " << typeName);
+        return {};
+    }
+
+    auto valueList = stats->ModifierValueLists.GetByHandle(valueListIndex);
+    if (valueList->GetPropertyType() != RPGEnumerationType::Enumeration) {
+        OsiError("Stats value type is not an enumeration: " << typeName);
+        return {};
+    }
+
+    if (valueList->Values.find(enumLabel) != valueList->Values.end()) {
+        OsiError("Stats value type already has a value named '" << typeName << "'");
+        return {};
+    }
+
+    auto value = valueList->Values.size();
+    valueList->Values.insert(std::make_pair(enumLabel, value));
+    gStatStructureCache.Invalidate();
+
+    return value;
+}
+
+
+void RegisterStatsLib()
+{
+    DECLARE_MODULE(Stats, Both)
+    BEGIN_MODULE()
+    MODULE_FUNCTION(GetStatsManager)
+    MODULE_FUNCTION(GetModifierAttributes)
+    MODULE_FUNCTION(GetStats)
+    MODULE_FUNCTION(GetStatsLoadedBefore)
+    MODULE_FUNCTION(Get)
+    MODULE_FUNCTION(GetCachedBoost)
+    MODULE_FUNCTION(GetCachedSpell)
+    MODULE_FUNCTION(GetSpellRollChance)
+    MODULE_FUNCTION(GetCachedStatus)
+    MODULE_FUNCTION(GetCachedPassive)
+    MODULE_FUNCTION(GetCachedInterrupt)
+    MODULE_FUNCTION(Create)
+    // TODO - move to stats object method
+    MODULE_FUNCTION(Sync)
+    MODULE_FUNCTION(SetPersistence)
+    MODULE_FUNCTION(EnumIndexToLabel)
+    MODULE_FUNCTION(EnumLabelToIndex)
+    MODULE_FUNCTION(AddAttribute)
+    MODULE_FUNCTION(AddEnumerationValue)
+    MODULE_FUNCTION(ExecuteFunctors)
+    MODULE_FUNCTION(ExecuteFunctor)
+    MODULE_FUNCTION(PrepareFunctorParams)
+    END_MODULE()
+        
+    DECLARE_SUBMODULE(Stats, SpellSet, Both)
+    BEGIN_MODULE()
+    MODULE_NAMED_FUNCTION("Get", GetSpellSet)
+    MODULE_NAMED_FUNCTION("GetAll", GetAllSpellSets)
+    MODULE_NAMED_FUNCTION("Create", CreateSpellSet)
+    END_MODULE()
+        
+    DECLARE_SUBMODULE(Stats, EquipmentSet, Both)
+    BEGIN_MODULE()
+    MODULE_NAMED_FUNCTION("Get", GetEquipmentSet)
+    MODULE_NAMED_FUNCTION("GetAll", GetAllEquipmentSets)
+    MODULE_NAMED_FUNCTION("Create", CreateEquipmentSet)
+    END_MODULE()
+        
+    DECLARE_SUBMODULE(Stats, TreasureTable, Both)
+    BEGIN_MODULE()
+    MODULE_NAMED_FUNCTION("Get", GetTreasureTable)
+    MODULE_NAMED_FUNCTION("GetLegacy", GetTreasureTableLegacy)
+    MODULE_NAMED_FUNCTION("Update", UpdateTreasureTable)
+    END_MODULE()
+        
+    DECLARE_SUBMODULE(Stats, TreasureCategory, Both)
+    BEGIN_MODULE()
+    MODULE_NAMED_FUNCTION("GetLegacy", GetTreasureCategory)
+    MODULE_NAMED_FUNCTION("Update", UpdateTreasureCategory)
+    END_MODULE()
+        
+    DECLARE_SUBMODULE(Stats, ItemCombo, Both)
+    BEGIN_MODULE()
+    MODULE_NAMED_FUNCTION("Get", GetItemCombination)
+    MODULE_NAMED_FUNCTION("GetAll", GetAllItemCombinations)
+    MODULE_NAMED_FUNCTION("Create", CreateItemCombination)
+    END_MODULE()
+        
+    DECLARE_SUBMODULE(Stats, ItemComboPreview, Both)
+    BEGIN_MODULE()
+    MODULE_NAMED_FUNCTION("Get", GetItemCombinationPreviewData)
+    MODULE_NAMED_FUNCTION("GetAll", GetAllItemCombinationPreviewDatas)
+    MODULE_NAMED_FUNCTION("Create", CreateItemCombinationPreviewData)
+    END_MODULE()
+        
+    DECLARE_SUBMODULE(Stats, ItemComboProperty, Both)
+    BEGIN_MODULE()
+    MODULE_NAMED_FUNCTION("Get", GetItemCombinationProperty)
+    MODULE_NAMED_FUNCTION("GetAll", GetAllItemCombinationProperties)
+    MODULE_NAMED_FUNCTION("Create", CreateItemCombinationProperty)
+    END_MODULE()
+        
+    DECLARE_SUBMODULE(Stats, ItemGroup, Both)
+    BEGIN_MODULE()
+    MODULE_NAMED_FUNCTION("Get", GetItemGroup)
+    MODULE_NAMED_FUNCTION("GetAll", GetAllItemGroups)
+    END_MODULE()
+        
+    DECLARE_SUBMODULE(Stats, NameGroup, Both)
+    BEGIN_MODULE()
+    MODULE_NAMED_FUNCTION("Get", GetNameGroup)
+    MODULE_NAMED_FUNCTION("GetAll", GetAllNameGroups)
+    END_MODULE()
+}
+
+END_NS()

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../GateKit.GameData/GateKit.GameData.csproj"/>
+    <ProjectReference Include="../GateKit.Platform/GateKit.Platform.csproj"/>
+    <PackageReference Include="System.CommandLine" Version="2.0.15"/>
+  </ItemGroup>
+</Project>

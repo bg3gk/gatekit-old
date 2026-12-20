@@ -1,0 +1,89 @@
+<template>
+  <window id="hud" title="GateKit HUD" overlay="false" closeable="false"
+          flags="NoTitleBar NoResize NoMove NoScrollbar NoBackground NoSavedSettings NoFocusOnAppearing NoNav NoCollapse AlwaysAutoResize">
+    <canvas id="toggle" width="44" height="44" :draw="icon(opacity, hovered, diameter, pressed)"
+            @click="toggle()" @rightclick="settings()" @hover="hover(true)" @leave="hover(false)"
+            tip="GateKit"/>
+  </window>
+</template>
+
+<script>
+opacity = 1
+hovered = false
+diameter = 44
+pressed = false
+
+local contour = {
+    {11,12},{17,12},{18,11},{18,10},{16.5,8.5},{16.5,7},{17.5,5.5},{19,4.5},{21,4.5},
+    {23,5.5},{24,7},{24,8.5},{22.5,10},{22.5,11},{24,12},{29,12},{31,13},{32,15},
+    {32,18},{33,19},{34.5,19},{36,17.5},{38,17.5},{39.5,19},{40,21},{39.5,23},
+    {38,24.5},{36,24.5},{34.5,23},{33,23},{32,24},{32,31},{31,33},{29,34},{24,34},
+    {23,33},{23,32},{24.5,30},{24.5,28.5},{23,27},{21,26.5},{19,27},{17.5,28.5},
+    {17.5,30},{19,32},{19,33},{18,34},{11,34},{9,33},{8,31},{8,25},{9,24},{10.5,24},
+    {12,25.5},{14,25.5},{15.5,24},{16,22},{15.5,20},{14,18.5},{12,18.5},{10.5,20},
+    {9,20},{8,19},{8,15},{9,13},
+}
+
+local spans = {}
+for y = 4.75, 33.75, 0.5 do
+    local crossings = {}
+    for i, p in ipairs(contour) do
+        local q = contour[i % #contour + 1]
+        if (p[2] > y) ~= (q[2] > y) then
+            crossings[#crossings + 1] = p[1] + (y - p[2]) * (q[1] - p[1]) / (q[2] - p[2])
+        end
+    end
+    table.sort(crossings)
+    for i = 1, #crossings - 1, 2 do spans[#spans + 1] = { crossings[i], crossings[i + 1], y } end
+end
+
+function icon(alpha, active, diameter, down)
+    local scale = diameter / 44
+    local function tint(r, g, b)
+        return string.format("rgba(%d, %d, %d, %.4f)", r, g, b, alpha)
+    end
+    local gold = active and tint(255, 228, 169) or tint(239, 194, 121)
+    local points = {}
+    local shift = down and 2 or 0
+    local function x(v) return (22 + (v - 24) * 0.60) * scale end
+    local function y(v) return (22 + (v - 19.25) * 0.60 + shift) * scale end
+    for i, point in ipairs(contour) do points[i] = { x(point[1]), y(point[2]) } end
+    local center = diameter / 2
+    local texture = background(down and "p" or active and "h" or "d")
+    local commands
+    if type(texture) == "string" then
+        commands = { { "image", texture, 0, 0, diameter, diameter, tint(255, 255, 255) } }
+    elseif texture then
+        commands = drawArtwork(texture, diameter, diameter, alpha)
+    else
+        local face = active and tint(66, 46, 26) or tint(31, 26, 20)
+        commands = {
+            { "disc", center, center, 21 * scale, tint(9, 7, 6) },
+            { "disc", center, center, 18 * scale, face },
+            { "circle", center, center, 19 * scale, tint(158, 122, 79), 1.5 * scale },
+            { "circle", center, center, 16 * scale, tint(82, 64, 43), scale },
+        }
+    end
+    commands[#commands + 1] = { "polyline", points, tint(43, 21, 12), true, 2.7 * scale }
+    for _, span in ipairs(spans) do
+        local t = (span[3] - 4.5) / 29.5
+        local warm = math.max(0, 1 - t * 1.45)
+        local lower = math.max(0, (t - 0.62) * 1.65)
+        local light = active and 13 or 0
+        local fill = tint(math.floor(147 + 91 * warm + 56 * lower + light),
+            math.floor(95 + 94 * warm + 42 * lower + light), math.floor(48 + 76 * warm + 23 * lower + light))
+        commands[#commands + 1] = { "fill", x(span[1]), y(span[3] - 0.25),
+            x(span[2]), y(span[3] + 0.25), fill, 0 }
+    end
+    commands[#commands + 1] = { "polyline", points, tint(103, 58, 29), true, 0.85 * scale }
+    for i, a in ipairs(points) do
+        local b = points[i % #points + 1]
+        if b[1] > a[1] then commands[#commands + 1] = { "line", a[1], a[2], b[1], b[2], gold, 0.7 * scale } end
+    end
+    return commands
+end
+</script>
+
+<style>
+window { padding: 0; border: 0; }
+</style>

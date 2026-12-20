@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pulls one texture out of the game's virtual texture tile sets with LSLib's VirtualTileSet:
+       dotnet run -p:LSLibTools=<the Tools folder of an LSLib release> -- find <gtsDir> <gtex>
+       dotnet run -p:LSLibTools=<...> -- extract <gts> <gtex> <outDir>
+       (LSLib: https://github.com/Norbyte/lslib/releases; its LSLibNative and granny2 come with it.) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LSLibTools Condition="'$(LSLibTools)' == ''">E:\bg3gk\home\tools\lslib-1.20.4\Packed\Tools</LSLibTools>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="LSLib"><HintPath>$(LSLibTools)\LSLib.dll</HintPath></Reference>
+    <None Include="$(LSLibTools)\*.dll" CopyToOutputDirectory="PreserveNewest" LinkBase="." />
+  </ItemGroup>
+</Project>

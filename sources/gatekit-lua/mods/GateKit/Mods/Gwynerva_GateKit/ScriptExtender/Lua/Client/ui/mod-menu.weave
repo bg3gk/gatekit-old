@@ -1,0 +1,27 @@
+<template>
+  <window id="gatekit-mod-menu" title="GateKit" width="560" height="530" center>
+    <input id="mod-search" #model="query" @change="filter(value)" width="-1" hint="Search mods"/>
+    <child id="mod-results" height="400" style="overflow-y: auto">
+      <group #for="mod in rows" :key="mod.id" class="mod-row">
+        <group class="mod-title">
+          <button #if="mod.available" @click="openEntry(mod.id)">{{ mod.name }}</button>
+          <text #if="not mod.available" class="muted">{{ mod.name }}</text>
+          <text #if="mod.state">{{ mod.state }}</text>
+        </group>
+        <button #if="mod.about" @click="about(mod.about)">About mod</button>
+      </group>
+      <text #if="#rows == 0" class="muted">No matching mods.</text>
+    </child>
+    <text #if="status != ''" class="error" wrap="on">{{ status }}</text>
+  </window>
+</template>
+
+<script>
+query = ""
+rows = {}
+status = ""
+</script>
+<style>
+.mod-row { display: flex; align-items: center; gap: 8px; padding: 4px; }
+.mod-title { flex-grow: 1; }
+</style>

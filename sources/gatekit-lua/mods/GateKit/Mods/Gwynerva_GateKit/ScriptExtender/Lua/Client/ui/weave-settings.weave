@@ -1,0 +1,22 @@
+<template>
+  <window id="weave-settings" title="Weave" width="520" height="390" center>
+    <heading>Appearance</heading>
+    <combo id="theme" :options="themes" #model="theme" @change="set('theme', value)" label="Theme" width="240"/>
+    <combo id="font" :options="fonts" #model="font" @change="set('font', value)" label="Text size" width="240"/>
+    <heading>Input</heading>
+    <checkbox id="block-keys" #model="blockKeys" @change="set('blockKeys', value)" label="Keep keyboard input from the game"/>
+    <checkbox id="block-mouse" #model="blockMouse" @change="set('blockMouse', value)" label="Keep mouse input from the game"/>
+    <row>
+      <button @click="demo()">Weave demo</button>
+      <button @click="rescue()">Bring windows back</button>
+      <button @click="defaults()">Defaults</button>
+    </row>
+    <button @click="ejectTheme()">Copy theme.css for editing</button>
+    <button @click="openExtensions()">Interface extensions</button>
+    <text #if="status != ''" class="ok" wrap="on">{{ status }}</text>
+  </window>
+</template>
+
+<script>
+status = ""
+</script>
